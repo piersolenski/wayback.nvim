@@ -78,8 +78,44 @@ test("all lines have at least initial commit frequency", function()
   end
 end)
 
--- Cleanup
+-- Regression: history containing a commit that empties the file produces a
+-- `@@ -X,Y +0,0 @@` hunk (start=0, count=0). Before the fix, compute_frequency
+-- crashed with E5108 by trying to increment freq[0].
+local del_dir = vim.fn.tempname()
+vim.fn.mkdir(del_dir, "p")
+local function drun(cmd)
+  return vim.fn.system("cd " .. del_dir .. " && " .. cmd)
+end
+drun("git init")
+drun("git config user.email 'test@test.com'")
+drun("git config user.name 'Test'")
+
+vim.fn.writefile({ "a", "b", "c" }, del_dir .. "/del.lua")
+drun("git add del.lua")
+drun('git commit -m "initial"')
+
+-- Empty the file - this is what produces `@@ -1,3 +0,0 @@` in the log.
+vim.fn.writefile({}, del_dir .. "/del.lua")
+drun("git add del.lua")
+drun('git commit -m "empty"')
+
+-- Re-populate so del.lua exists at HEAD for the heatmap call.
+vim.fn.writefile({ "x", "y" }, del_dir .. "/del.lua")
+drun("git add del.lua")
+drun('git commit -m "repopulate"')
+
+vim.cmd("cd " .. del_dir)
+
+test("compute_frequency handles pure-deletion hunks without erroring", function()
+  local freq = heatmap.compute_frequency("del.lua", 2)
+  assert(type(freq) == "table", "should return a table")
+  assert(freq[0] == nil, "should not populate freq[0] for +0,0 hunks")
+end)
+
 vim.cmd("cd " .. original_dir)
+vim.fn.delete(del_dir, "rf")
+
+-- Cleanup
 vim.fn.delete(tmp_dir, "rf")
 
 print("\nAll heatmap tests passed!")

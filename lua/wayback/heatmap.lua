@@ -41,15 +41,14 @@ function M.compute_frequency(file_path, line_count)
   end
 
   for line in content:gmatch("[^\n]+") do
-    local start, count = line:match("^@@ %-%d+,?%d* %+(%d+),?(%d*) @@")
-    if start then
-      start = tonumber(start)
-      count = tonumber(count)
-      if not count or count == 0 then
-        count = 1
-      end
-      for i = start, math.min(start + count - 1, line_count) do
-        freq[i] = freq[i] + 1
+    local start_s, count_s = line:match("^@@ %-%d+,?%d* %+(%d+),?(%d*) @@")
+    if start_s then
+      local start = tonumber(start_s)
+      local count = count_s == "" and 1 or tonumber(count_s)
+      if start > 0 and count > 0 then
+        for i = start, math.min(start + count - 1, line_count) do
+          freq[i] = freq[i] + 1
+        end
       end
     end
   end
